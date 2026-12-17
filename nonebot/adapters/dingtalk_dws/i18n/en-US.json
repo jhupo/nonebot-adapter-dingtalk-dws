@@ -1,0 +1,25 @@
+{
+  "nba-dingtalk-dws": {
+    "config": "Invalid or duplicate group, robot or credential configuration",
+    "driver": "Use the NoneBot HTTPX driver for Webhook delivery",
+    "cli": "DWS failed or returned an invalid response",
+    "auth": "DWS authentication expired; sign in and restart",
+    "denied": "DWS group access denied; check authorization and restart",
+    "page": "DWS pagination stalled; checkpoint unchanged",
+    "poll": "Polling failed ({error}), route {route}",
+    "event": "DingTalk group message",
+    "message": "Invalid or unsupported group message",
+    "route": "The event or attachment does not belong to this bot",
+    "image": "Image",
+    "attachment": "Attachment unavailable or too large",
+    "webhook": "Webhook delivery failed ({code})",
+    "unknown": "Webhook delivery status unknown; not retried",
+    "rate": "Robot rate limit exceeded",
+    "diagnostics": {
+      "not_logged_in": "not logged in",
+      "token_expired": "token expired",
+      "access_denied": "permission denied",
+      "no_permission": "forbidden"
+    }
+  }
+}

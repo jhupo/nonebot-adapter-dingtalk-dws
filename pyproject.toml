@@ -1,0 +1,37 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "nonebot-adapter-dingtalk-dws"
+version = "0.1.0"
+description = "DingTalk group adapter for NoneBot2 using DWS and custom robot Webhooks"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = [
+    "nonebot2[httpx]>=2.5,<3",
+    "pydantic>=2,<3",
+    "tarina>=0.7,<1",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8", "pytest-asyncio>=0.24", "ruff"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["nonebot"]
+
+[tool.pytest.ini_options]
+addopts = "--import-mode=importlib"
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "UP", "B"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/.env.example", "/nonebot", "/tests", "/docs", "/examples/group_bot/main.py", "/examples/group_bot/plugins", "/examples/group_bot/.env.example", "/README.md", "/LICENSE", "/pyproject.toml"]

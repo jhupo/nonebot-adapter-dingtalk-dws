@@ -1,0 +1,14 @@
+name: Install locked test environment
+description: Install Python, uv and the packaged DWS adapter
+inputs:
+  python-version:
+    description: Python version
+    default: "3.12"
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@v7
+      with:
+        python-version: ${{ inputs.python-version }}
+    - shell: bash
+      run: uv sync --locked --extra test --no-editable

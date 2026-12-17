@@ -1,0 +1,25 @@
+{
+  "nba-dingtalk-dws": {
+    "config": "群、机器人或凭据配置无效或重复",
+    "driver": "请使用 NoneBot HTTPX 驱动发送 Webhook",
+    "cli": "DWS 调用失败或响应格式无效",
+    "auth": "DWS 登录已失效，请重新登录后重启",
+    "denied": "DWS 无权访问此群，请检查授权后重启",
+    "page": "DWS 分页无进展，保留原同步位置",
+    "poll": "群路由 {route} 同步失败：{error}",
+    "event": "钉钉群消息",
+    "message": "无效或不支持的群消息",
+    "route": "事件或附件不属于当前机器人",
+    "image": "图片",
+    "attachment": "附件不可下载或超过大小限制",
+    "webhook": "群机器人发送失败（{code}）",
+    "unknown": "群机器人发送结果未知，未自动重试",
+    "rate": "已超过群机器人发送频率限制",
+    "diagnostics": {
+      "not_logged_in": "未登录",
+      "token_expired": "登录已过期",
+      "access_denied": "无权访问",
+      "no_permission": "无权限"
+    }
+  }
+}

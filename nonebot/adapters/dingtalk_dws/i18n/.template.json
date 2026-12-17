@@ -1,0 +1,33 @@
+{
+  "scopes": [
+    {
+      "scope": "nba-dingtalk-dws",
+      "types": [
+        "config",
+        "driver",
+        "cli",
+        "auth",
+        "denied",
+        "page",
+        "poll",
+        "event",
+        "message",
+        "route",
+        "image",
+        "attachment",
+        "webhook",
+        "unknown",
+        "rate",
+        {
+          "subtype": "diagnostics",
+          "types": [
+            "not_logged_in",
+            "token_expired",
+            "access_denied",
+            "no_permission"
+          ]
+        }
+      ]
+    }
+  ]
+}
