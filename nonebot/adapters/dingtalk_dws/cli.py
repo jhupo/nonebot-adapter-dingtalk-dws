@@ -56,7 +56,7 @@ async def _execute(
                 await asyncio.sleep(0.05)
             stdout, stderr = await asyncio.gather(*readers)
             if proc.returncode:
-                raise _failure(stdout + stderr)
+                raise _failure(stdout + stderr, proc.returncode)
             return stdout
     finally:
         if proc.returncode is None:
@@ -67,7 +67,14 @@ async def _execute(
         await proc.wait()
 
 
-def _failure(data: bytes) -> DWSError:
+def _failure(data: bytes, returncode: int | None = None) -> DWSError:
+    if returncode == 3:
+        return DWSError("validation")
+    with suppress(ValueError):
+        payload = json.loads(data)
+        error = payload.get("error") if isinstance(payload, dict) else None
+        if isinstance(error, dict) and error.get("category") == "validation":
+            return DWSError("validation")
     text = data.decode(errors="replace").lower()
     errors = tr.diagnostics
     if any(marker in text for marker in ("unauthenticated", "unauthorized", "login required")):
@@ -78,7 +85,7 @@ def _failure(data: bytes) -> DWSError:
             return DWSError("auth")
         if errors.access_denied(locale) in text or errors.no_permission(locale) in text:
             return DWSError("denied")
-    return DWSError()
+    return DWSError("command")
 
 
 class DWS:
@@ -105,8 +112,12 @@ class DWS:
                         raise DWSError("attachment")
                     return {}
                 data = json.loads(raw)
+            except TimeoutError:
+                raise DWSError("timeout") from None
+            except (json.JSONDecodeError, UnicodeDecodeError):
+                raise DWSError("invalid_json") from None
             except (OSError, ValueError):
-                raise DWSError() from None
+                raise DWSError("command") from None
         if (
             not isinstance(data, dict)
             or data.get("_mock")
@@ -127,8 +138,8 @@ class DWS:
         }
 
     async def messages(self, start: int, end: int, topic: str | None = None) -> list[dict]:
-        start_at = datetime.fromtimestamp(start / 1000, SHANGHAI).isoformat(timespec="seconds")
-        end_at = datetime.fromtimestamp(end / 1000, SHANGHAI).isoformat(timespec="seconds")
+        start_at = datetime.fromtimestamp(start / 1000, SHANGHAI).isoformat(timespec="milliseconds")
+        end_at = datetime.fromtimestamp(end / 1000, SHANGHAI).isoformat(timespec="milliseconds")
         command = "+thread-replies" if topic else "+chat-messages"
         args = (
             "--group",

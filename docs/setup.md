@@ -31,6 +31,8 @@ DINGTALK_DWS_GROUPS='[
 
 `DINGTALK_DWS_CLI_PATH` 默认是 `dws`。若 PATH 同时包含悟空内置版，填写独立版绝对路径，并使用同一可执行文件执行 `auth status` 确认登录。
 
+群同步失败时查看日志中的错误类别：`validation` 表示参数校验失败，`command` 表示命令启动或执行失败，`timeout` 表示命令超时，`invalid_json` 表示返回内容无法解析为 JSON。`auth` 和 `denied` 分别表示登录失效和权限不足。日志不会输出原始命令响应。
+
 逐群人工核对：`group_id` 是 openConversationId，`robot_id` 是机器人消息回流的发送者标识。用 `dws chat group bots --group <group_id> --format json` 辅助查验。Webhook 本身不提供可验证的群 ID，部署前需在获授权的测试群核对回流和目的群，适配器不会自动发探测消息。群、机器人和 token 都不能重复。
 
 省略 `robot_id` 时只接收 `senderType=user` 的消息，机器人和未知身份均过滤；配置后仅排除该机器人，其他机器人消息可以进入事件流。`mention_id` 优先于 `robot_id` 作为提及目标；两者都没有时 `is_tome()` 为假，不能配置 `at`。

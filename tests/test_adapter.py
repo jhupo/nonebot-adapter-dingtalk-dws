@@ -338,6 +338,55 @@ async def test_memory_state_and_failure(bot, monkeypatch):
     assert restarted.cursors[("A", "")][0] == START + 200
 
 
+@pytest.mark.parametrize("width", [1, 400])
+@pytest.mark.parametrize("topic", [None, "thread"])
+async def test_subsecond_window(bot, monkeypatch, width, topic):
+    start = START + 123
+    end = start + width
+    run = AsyncMock(
+        return_value={
+            "complete": True,
+            "hasMore": False,
+            "items": [row(createTime=start), row("end", createTime=end)],
+        }
+    )
+    monkeypatch.setattr(bot._cli, "_run", run)
+    rows = await bot._cli.messages(start, end, topic)
+    assert [item["messageId"] for item in rows] == ["msg"]
+    args = run.await_args.args
+    for flag, expected in (("--start", start), ("--end", end)):
+        value = args[args.index(flag) + 1]
+        assert value.endswith(f".{expected % 1000:03d}+08:00")
+        assert round(datetime.fromisoformat(value).timestamp() * 1000) == expected
+
+
+@pytest.mark.parametrize(
+    ("result", "reason"),
+    [
+        (b'{"error":{"category":"validation","code":3}}', "validation"),
+        (b'{"success":false}', "command"),
+        (b"not-json", "invalid_json"),
+        (b"\xff", "invalid_json"),
+        (FileNotFoundError(), "command"),
+        (TimeoutError(), "timeout"),
+    ],
+)
+async def test_command_failure_reasons(bot, monkeypatch, result, reason):
+    from nonebot.adapters.dingtalk_dws import cli
+
+    monkeypatch.setattr(cli, "_execute", AsyncMock(side_effect=[result]))
+    with pytest.raises(DWSError) as error:
+        await bot._cli.messages(START, START + 1)
+    assert error.value.reason == reason
+
+
+def test_validation_exit_code():
+    from nonebot.adapters.dingtalk_dws.cli import _failure
+
+    assert _failure(b"diagnostic", 3).reason == "validation"
+    assert _failure(b"diagnostic", 1).reason == "command"
+
+
 async def test_cli_envelope(monkeypatch):
     from nonebot.adapters.dingtalk_dws import cli
 
