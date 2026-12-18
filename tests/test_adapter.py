@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import json
 from datetime import datetime
+from threading import Event
 from unittest.mock import AsyncMock
 
 import pytest
@@ -107,8 +108,75 @@ async def test_rich_attachment(bot, monkeypatch):
     assert not path.exists()
     image.data["media_id"] = "another"
     with pytest.raises(ValueError):
-        async with bot.open_attachment(image):
+        async with image.open():
             pytest.fail()
+
+
+@pytest.mark.parametrize("kind", ["image", "file", "audio", "video"])
+async def test_attachment_operations(bot, monkeypatch, tmp_path, kind):
+    paths = []
+
+    async def download(mid, media, path):
+        paths.append(path)
+        path.write_bytes(b"content")
+
+    monkeypatch.setattr(bot._cli, "download", download)
+    event = bot._event(row(messageType=kind, resourceRefs=[{"resourceId": "m", "resourceIdType": "mediaId"}]))
+    attachment = event.message.copy()[kind, 0]
+    assert not paths
+    assert await attachment.read() == b"content"
+    async with event.original_message[kind, 0].open() as path:
+        assert path.read_bytes() == b"content"
+    assert not path.exists()
+    target = tmp_path / "new" / "result.bin"
+    assert await attachment.save(str(target)) == target
+    assert target.read_bytes() == b"content"
+    target.write_bytes(b"original")
+    with pytest.raises(FileExistsError):
+        await attachment.save(target)
+    assert target.read_bytes() == b"original"
+    assert all(not path.exists() for path in paths)
+
+
+async def test_cancel_attachment_read(bot, monkeypatch):
+    started = asyncio.Event()
+    release = Event()
+    loop = asyncio.get_running_loop()
+    paths = []
+
+    async def download(mid, media, path):
+        path.write_bytes(b"abc")
+        paths.append(path)
+
+    def read(path):
+        loop.call_soon_threadsafe(started.set)
+        assert release.wait(5)
+        assert path.exists()
+        return b"abc"
+
+    monkeypatch.setattr(bot._cli, "download", download)
+    event = bot._event(row(messageType="image", resourceRefs=[{"resourceId": "m", "resourceIdType": "mediaId"}]))
+    task = asyncio.create_task(event.message[0]._use_file(read))
+    try:
+        await asyncio.wait_for(started.wait(), 5)
+        task.cancel()
+        await asyncio.sleep(0)
+        assert paths[0].exists()
+    finally:
+        release.set()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert not paths[0].exists()
+
+
+async def test_unavailable_attachment(bot, monkeypatch):
+    download = AsyncMock()
+    monkeypatch.setattr(bot._cli, "download", download)
+    event = bot._event(row(messageType="file", resourceRefs=[{"resourceId": "f", "resourceIdType": "fileId"}]))
+    for attachment in (event.message[0], Image("https://example.org/a.png")):
+        with pytest.raises(ValueError):
+            await attachment.read()
+    download.assert_not_awaited()
 
 
 def test_encode():

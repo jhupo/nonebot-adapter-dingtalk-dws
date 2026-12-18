@@ -9,6 +9,7 @@ from datetime import datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING, Any
+from weakref import ref
 
 from nonebot.adapters import Bot as BaseBot
 from nonebot.adapters import Event, MessageTemplate
@@ -66,6 +67,7 @@ class Bot(BaseBot):
             for message in (event.message, event.original_message):
                 for segment in message:
                     if isinstance(segment, Attachment) and segment.data.get("media_id"):
+                        segment._bot_ref = ref(self)
                         segment.data["signature"] = self._signature(segment)
         return event
 

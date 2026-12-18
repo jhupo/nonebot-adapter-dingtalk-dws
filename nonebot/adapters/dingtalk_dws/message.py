@@ -1,13 +1,40 @@
-from collections.abc import Iterable
-from typing import Any
+from __future__ import annotations
+
+import asyncio
+import shutil
+from collections.abc import Callable, Iterable
+from contextlib import AbstractAsyncContextManager
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, TypeVar
+from weakref import ReferenceType
 
 from nonebot.adapters import Message as BaseMessage
 from nonebot.adapters import MessageSegment as BaseSegment
 
+from .i18n import tr
+
+if TYPE_CHECKING:
+    from .bot import Bot
+
+_T = TypeVar("_T")
+
+
+def _save_file(source: Path, target: Path) -> Path:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with source.open("rb") as src:
+        dst = target.open("xb")
+        try:
+            with dst:
+                shutil.copyfileobj(src, dst)
+        except OSError:
+            target.unlink(missing_ok=True)
+            raise
+    return target
+
 
 class MessageSegment(BaseSegment["Message"]):
     @classmethod
-    def get_message_class(cls) -> type["Message"]:
+    def get_message_class(cls) -> type[Message]:
         return Message
 
     def is_text(self) -> bool:
@@ -40,9 +67,36 @@ class At(MessageSegment):
 
 class Attachment(MessageSegment):
     kind = "attachment"
+    _bot_ref: ReferenceType[Bot] | None = None
 
     def __init__(self, source: str | None = None, *, name: str | None = None, **metadata: Any):
         super().__init__(self.kind, {"source": source, "name": name, **metadata})
+
+    def open(self) -> AbstractAsyncContextManager[Path]:
+        """Download to a temporary path valid only inside the async context."""
+        bot = self._bot_ref() if self._bot_ref else None
+        if bot is None:
+            raise ValueError(tr.attachment())
+        return bot.open_attachment(self)
+
+    async def _use_file(self, operation: Callable[[Path], _T]) -> _T:
+        async with self.open() as path:
+            task = asyncio.create_task(asyncio.to_thread(operation, path))
+            try:
+                return await asyncio.shield(task)
+            except asyncio.CancelledError:
+                # Keep the temporary directory alive until the worker closes the file.
+                await task
+                raise
+
+    async def read(self) -> bytes:
+        """Download and return the attachment contents."""
+        return await self._use_file(Path.read_bytes)
+
+    async def save(self, path: str | Path) -> Path:
+        """Save to a new file, creating parents without overwriting existing files."""
+        target = Path(path)
+        return await self._use_file(lambda source: _save_file(source, target))
 
 
 class Image(Attachment):

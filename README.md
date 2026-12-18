@@ -29,6 +29,10 @@ python main.py
 - [架构设计与验收矩阵](docs/DESIGN.md)
 - [示例入口](examples/group_bot/main.py) · [配置模板](examples/group_bot/.env.example) · [命令插件](examples/group_bot/plugins/commands.py)
 
+## 附件读取
+
+图片、文件、语音和视频按需下载。使用 `await attachment.read()` 获取字节，`async with attachment.open() as path:` 获取临时路径，或 `await attachment.save("downloads/report.pdf")` 保存为新文件。详见[附件示例](docs/messages.md)。
+
 ## 状态存储
 
 无需数据库。群和话题游标、短期去重 ID 保存在内存中，重启后从当前时间开始接收，不会自动补拉停机期间的消息。去重记录定期清理，已发现的话题保留至进程结束。

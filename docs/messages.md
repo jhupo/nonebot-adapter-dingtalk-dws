@@ -24,17 +24,27 @@ async def examples(bot: Bot, event: GroupMessageEvent):
 `event.message` 是命令解析副本，`event.original_message` 保留原始消息段，`event.time` 为毫秒时间戳。`event.topic_id` 和 `event.reply_id` 分别表示话题和引用 ID。需要附件时按需下载：
 
 ```python
-from nonebot.adapters.dingtalk_dws import Bot, GroupMessageEvent
+from nonebot.adapters.dingtalk_dws import GroupMessageEvent
+from nonebot.adapters.dingtalk_dws.message import Attachment
 
 
-async def inspect_image(bot: Bot, event: GroupMessageEvent):
-    for image in event.message["image"]:
-        if image.data.get("media_id"):
-            async with bot.open_attachment(image) as path:
-                print(path.stat().st_size)
+async def inspect_attachments(event: GroupMessageEvent):
+    for segment in event.message:
+        if not isinstance(segment, Attachment) or not segment.data.get("media_id"):
+            continue
+        async with segment.open() as path:
+            print(segment.type, path.stat().st_size)
 ```
 
-仅支持当前 Bot 解析出的可下载资源，默认上限 50 MiB，最多两个并发临时文件，退出上下文即清理。缺少 mediaId 的文件卡片不保证可下载。
+`Image`、`File`、`Audio` 和 `Video` 共用以下接口。根据用途选一种，每次调用都会重新下载，不缓存文件。
+
+| 用法 | 结果 |
+| --- | --- |
+| `content = await image.read()` | 返回 `bytes`，适用于 OCR 等需要完整内容的场景。 |
+| `async with image.open() as path:` | 得到临时 `Path`，退出上下文即删除。需在上下文中等待下游操作完成。 |
+| `saved = await image.save("downloads/photo.jpg")` | 自动创建父目录，返回持久文件的 `Path`。目标已存在时抛出 `FileExistsError`。 |
+
+只使用插件指定的可信保存路径，不要直接拼接群消息中的文件名。`save()` 保存的文件由插件负责清理。未绑定的发送段、只有 `fileId` 的文件或无效签名会导致 `ValueError`。单文件上限 50 MiB，最多两个并发临时文件。`bot.open_attachment(image)` 仍可使用。
 
 ## 群查询
 
