@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 from typing import Any
 
 from nonebot.drivers import Driver, HTTPClientMixin
@@ -35,11 +36,17 @@ class Adapter(BaseAdapter):
         if not isinstance(driver, HTTPClientMixin) or not isinstance(session := driver.get_session(), Session):
             raise TypeError(tr.driver())
         self.session = session
+        # Do not pass group JSON or exported Webhook credentials to the CLI.
+        credentials = {
+            value.get_secret_value()
+            for group in self.settings.dingtalk_dws_groups
+            for value in (group.token, group.secret)
+            if value is not None
+        }
         self.webhook_env = frozenset(
             key.upper()
-            for group in self.settings.dingtalk_dws_groups
-            for key in (group.token_env, group.secret_env)
-            if key
+            for key, value in os.environ.items()
+            if key.upper().startswith("DINGTALK_DWS_GROUPS") or value.strip() in credentials
         )
         self.slots = asyncio.Semaphore(4)
         self.download_slots = asyncio.Semaphore(2)

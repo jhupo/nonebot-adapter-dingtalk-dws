@@ -13,11 +13,17 @@
 
 ## 2. 配置和路由
 
-以下为 NoneBot 配置示例，凭据值均为占位符。`*_env` 是环境变量名，实际值仅由部署环境提供。
+以下为 NoneBot 配置示例，凭据值均为占位符。由 NoneBot 加载 `.env` 并展开变量，Pydantic 解析群列表并以 `SecretStr` 保存凭据。
 
 ```dotenv
 DINGTALK_DWS_POLL_INTERVAL=5
-DINGTALK_DWS_GROUPS='[{"group_id":"cidA","receive":"all","token_env":"DING_A_TOKEN","secret_env":"DING_A_SECRET"},{"group_id":"cidB","receive":"at","robot_id":"botB","token_env":"DING_B_TOKEN","secret_env":"DING_B_SECRET"}]'
+DING_A_TOKEN=REPLACE_ACCESS_TOKEN_A
+DING_A_SECRET=REPLACE_SIGNING_SECRET_A
+DING_B_TOKEN=REPLACE_ACCESS_TOKEN_B
+DINGTALK_DWS_GROUPS='[
+  {"group_id":"cidA","receive":"all","token":"${DING_A_TOKEN}","secret":"${DING_A_SECRET}"},
+  {"group_id":"cidB","receive":"at","robot_id":"botB","token":"${DING_B_TOKEN}"}
+]'
 ```
 
 | 字段 | 约束与消费方 |
@@ -25,8 +31,8 @@ DINGTALK_DWS_GROUPS='[{"group_id":"cidA","receive":"all","token_env":"DING_A_TOK
 | `group_id` | 必填，真实 openConversationId，保留大小写。轮询和发信路由的唯一群键。 |
 | `receive` | 每群必选 `all` 或 `at`。过滤发生在事件分发前，不保证 CLI 不读取普通消息。 |
 | `robot_id` | 可选，以回流消息中可比对的机器人发送者 ID 为准。若提及使用不同命名空间，另填 `mention_id`，仅用于比较提及目标。 |
-| `token_env` | 必填，该群自定义机器人 access_token 的环境变量名；不接受任意 URL。 |
-| `secret_env` | 机器人启用加签时必填。采用关键词或出口 IP 限制时，由群管理端配置并验证；不静默改写正文补关键词。 |
+| `token` | 必填，该群自定义机器人的 access_token 值；不接受任意 URL。 |
+| `secret` | 机器人启用加签时必填。采用关键词或出口 IP 限制时，由群管理端配置并验证；不静默改写正文补关键词。 |
 | `dingtalk_dws_poll_interval` | 全局正数，单位秒，默认 5。按群错峰，不累积未执行轮次。 |
 
 省略 `robot_id` 时只接收 `senderType=user` 的消息，机器人和未知身份均过滤；配置后仅排除该机器人，其他机器人消息可以进入事件流。`mention_id` 优先于 `robot_id` 作为提及目标；两者都没有时 `is_tome()` 为假，不能配置 `at`。

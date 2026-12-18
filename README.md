@@ -14,7 +14,7 @@ cd examples/group_bot
 Copy-Item .env.example .env
 ```
 
-编辑 `.env`，将 `REPLACE_GROUP_ID` 换成群 ID。示例只接收用户消息，无需填写机器人 ID。若 PATH 中还有悟空内置版，把 `DINGTALK_DWS_CLI_PATH` 改为独立版可执行文件的绝对路径。将 `DING_TOKEN` 和 `DING_SECRET` 作为进程环境变量注入；未启用加签时删除 `secret_env` 字段。详见[配置说明](docs/setup.md)。
+编辑 `.env`，将 `REPLACE_GROUP_ID` 换成群 ID。示例只接收用户消息，无需填写机器人 ID。若 PATH 中还有悟空内置版，把 `DINGTALK_DWS_CLI_PATH` 改为独立版可执行文件的绝对路径。在同一份 `.env` 中先填写 `DING_TOKEN` 和 `DING_SECRET`，再用 `${DING_TOKEN}` 和 `${DING_SECRET}` 引用。未启用加签时省略 `DING_SECRET` 和 `secret` 字段。详见[配置说明](docs/setup.md)。
 
 ```powershell
 python main.py

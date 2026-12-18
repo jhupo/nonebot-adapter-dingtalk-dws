@@ -103,7 +103,7 @@ def encode(message: Message) -> dict:
 
 class Webhook:
     def __init__(self, group: Group):
-        self.token, self.secret = group.credentials()
+        self.token, self.secret = group.token, group.secret
         self.sent: deque[float] = deque()
 
     def request(self, payload: dict) -> Request:

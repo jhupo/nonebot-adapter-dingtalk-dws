@@ -14,10 +14,20 @@ python -m pip install .
 DRIVER=~httpx
 DINGTALK_DWS_CLI_PATH=dws
 DINGTALK_DWS_POLL_INTERVAL=5
-DINGTALK_DWS_GROUPS='[{"group_id":"cidA","receive":"all","token_env":"DING_A_TOKEN","secret_env":"DING_A_SECRET"},{"group_id":"cidB","receive":"at","robot_id":"botB","token_env":"DING_B_TOKEN"}]'
+DING_A_TOKEN=REPLACE_ACCESS_TOKEN_A
+DING_A_SECRET=REPLACE_SIGNING_SECRET_A
+DING_B_TOKEN=REPLACE_ACCESS_TOKEN_B
+DINGTALK_DWS_GROUPS='[
+  {"group_id":"cidA","receive":"all","token":"${DING_A_TOKEN}","secret":"${DING_A_SECRET}"},
+  {"group_id":"cidB","receive":"at","robot_id":"botB","token":"${DING_B_TOKEN}"}
+]'
 ```
 
-将 `DING_A_TOKEN`、`DING_A_SECRET`、`DING_B_TOKEN` 的实际值注入 **进程环境变量**。`token_env` 引用的是 URL 中 `access_token` 的值，不是整个 URL；启用加签时 `secret_env` 引用该机器人的签名密钥。仅把这些值写入 NoneBot 的 `.env` 不会使 `os.environ` 可见。不要把凭据提交到仓库。已有 HTTP 服务的项目可组合 `~fastapi+~httpx`，需自行安装对应服务驱动。使用 HTTPX 会话以禁用 Webhook 重定向。
+`token` 填写 Webhook 地址中 `access_token` 的值，不是整个 URL。启用加签时填写 `secret`，否则省略该字段。变量放在同一份 `.env` 的群列表之前，名称可自定。也可以直接在 JSON 中填写实际值。若通过进程环境直接传入整个 `DINGTALK_DWS_GROUPS`，请传入已展开的 JSON。
+
+从 v0.2.0 迁移时，将 `"token_env":"DING_A_TOKEN"` 改为 `"token":"${DING_A_TOKEN}"`，`secret_env` 同理。旧字段不再接受。无需另建凭据文件或调用 `load_dotenv()`。不要提交 `.env`，也不要打印原始配置。
+
+已有 HTTP 服务的项目可组合 `~fastapi+~httpx`，需自行安装对应服务驱动。使用 HTTPX 会话以禁用 Webhook 重定向。
 
 `DINGTALK_DWS_CLI_PATH` 默认是 `dws`。若 PATH 同时包含悟空内置版，填写独立版绝对路径，并使用同一可执行文件执行 `auth status` 确认登录。
 

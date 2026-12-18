@@ -44,12 +44,9 @@ def init():
 
 @pytest.fixture
 def adapter(monkeypatch):
-    monkeypatch.setenv("DWS_TEST_A", "aa")
-    monkeypatch.setenv("DWS_TEST_B", "bb")
-    monkeypatch.setenv("DWS_TEST_SECRET", "sec")
     groups = [
-        dict(group_id="A", robot_id="R", receive="all", token_env="DWS_TEST_A", secret_env="DWS_TEST_SECRET"),
-        dict(group_id="B", robot_id="S", receive="at", token_env="DWS_TEST_B"),
+        dict(group_id="A", robot_id="R", receive="all", token="aa", secret="sec"),
+        dict(group_id="B", robot_id="S", receive="at", token="bb"),
     ]
     monkeypatch.setenv("DINGTALK_DWS_GROUPS", json.dumps(groups))
     return Adapter(nonebot.get_driver())
@@ -60,15 +57,51 @@ def bot(adapter):
     return Bot(adapter, adapter.settings.dingtalk_dws_groups[0])
 
 
-def test_config(adapter, monkeypatch):
+def test_nonebot_dotenv(tmp_path, monkeypatch):
+    env = tmp_path / ".env"
+    env.write_text(
+        "DING_TOKEN=test-token\nDING_SECRET=test-secret\n"
+        "DINGTALK_DWS_GROUPS='[\n"
+        '{"group_id":"A","receive":"all","token":"${DING_TOKEN}","secret":"${DING_SECRET}"}'
+        "\n]'\n",
+        encoding="utf-8",
+    )
+    monkeypatch.delenv("DINGTALK_DWS_GROUPS", raising=False)
+    monkeypatch.setattr(nonebot.get_driver().config, "_env_file", env)
+    group = nonebot.get_plugin_config(Config).dingtalk_dws_groups[0]
+    assert group.token.get_secret_value() == "test-token"
+    assert group.secret.get_secret_value() == "test-secret"
+    assert "test-token" not in repr(group) and "test-secret" not in repr(group)
+
+
+@pytest.mark.parametrize("field", ["token", "secret"])
+@pytest.mark.parametrize("value", ["", "   ", "${UNRESOLVED}"])
+def test_invalid_credentials(field, value):
+    group = dict(group_id="A", receive="all", token="test-token", secret="test-secret")
+    group[field] = value
+    with pytest.raises(ValueError) as error:
+        Config(dingtalk_dws_groups=[group])
+    assert "test-token" not in str(error.value) and "test-secret" not in str(error.value)
+
+
+def test_cli_excludes_exported_credentials(monkeypatch):
+    monkeypatch.setenv("CUSTOM_TOKEN", "test-token")
+    monkeypatch.setenv("CUSTOM_SECRET", "test-secret")
+    group = dict(group_id="A", receive="all", token="test-token", secret="test-secret")
+    monkeypatch.setenv("DINGTALK_DWS_GROUPS", json.dumps([group]))
+    adapter = Adapter(nonebot.get_driver())
+    assert {"CUSTOM_TOKEN", "CUSTOM_SECRET", "DINGTALK_DWS_GROUPS"} <= adapter.webhook_env
+
+
+def test_config(adapter):
     groups = adapter.settings.dingtalk_dws_groups
     with pytest.raises(ValueError):
         Config(dingtalk_dws_groups=[groups[0], groups[0]])
-    monkeypatch.setenv("DWS_TEST_B", "aa")
+    duplicate = groups[1].model_copy(update={"token": groups[0].token})
     with pytest.raises(ValueError):
-        Config(dingtalk_dws_groups=groups)
+        Config(dingtalk_dws_groups=[groups[0], duplicate])
     with pytest.raises(ValueError):
-        Group(group_id="", robot_id="b", token_env="token", receive="at")
+        Group(group_id="", robot_id="b", token="token", receive="at")
 
 
 def test_event(bot, adapter):
@@ -425,14 +458,14 @@ def test_cli_diagnostics(locale):
 
 
 def test_identity_options(adapter):
-    bare = Group(group_id="A", receive="all", token_env="DWS_TEST_A")
+    bare = Group(group_id="A", receive="all", token="aa")
     bot = Bot(adapter, bare)
     assert bot._event(row(senderType="robot")) is None
     assert bot._event(row(senderType=None)) is None
     assert bot._event(row()).sender_type == "user"
     with pytest.raises(ValueError):
-        Group(group_id="A", receive="at", token_env="DWS_TEST_A")
-    bot = Bot(adapter, Group(group_id="A", receive="at", mention_id="X", token_env="DWS_TEST_A"))
+        Group(group_id="A", receive="at", token="aa")
+    bot = Bot(adapter, Group(group_id="A", receive="at", mention_id="X", token="aa"))
     assert bot._event(row(atOpenDingTalkIds=["X"], text="@Name /ping")).get_plaintext() == "/ping"
     assert bot._event(row(text="@Name /ping")) is None
     assert bot._event(row(senderType="robot", atOpenDingTalkIds=["X"])) is None
